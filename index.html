@@ -1,0 +1,1542 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🩺 Đường Đua Y Tế — Chọn Đội & Đấu Loại</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;900&family=Barlow+Condensed:wght@700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  width: 100%; height: 100%; overflow: hidden;
+  font-family: 'Nunito', sans-serif;
+  background: #071926; color: #fff;
+}
+
+:root {
+  --bg-deep: #071926;
+  --bg-primary: #0d2b3e;
+  --bg-card: rgba(13, 43, 62, 0.94);
+  --bg-input: #071e2d;
+  --border: #1e5673;
+  --teal: #14b8a6;
+  --teal-light: #2dd4bf;
+  --mint: #5eead4;
+  --med-red: #ef4444;
+  --gold: #fbbf24;
+  --gold-gradient: linear-gradient(135deg, #fde047, #f59e0b);
+  --text: #ffffff;
+  --text-secondary: #94c5d6;
+  --chamfer: polygon(12px 0%, calc(100% - 12px) 0%, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0% calc(100% - 12px), 0% 12px);
+  --chamfer-sm: polygon(8px 0%, calc(100% - 8px) 0%, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0% calc(100% - 8px), 0% 8px);
+}
+
+#race-canvas {
+  position: fixed; inset: 0; width: 100%; height: 100%;
+  z-index: 0; display: block;
+}
+#confetti-canvas {
+  position: fixed; inset: 0; width: 100%; height: 100%;
+  z-index: 28; pointer-events: none;
+}
+
+.screen {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  z-index: 10; transition: opacity 0.35s ease, visibility 0.35s ease;
+}
+.screen.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+
+/* ═══════════ SETUP CARD ═══════════ */
+.setup-card {
+  background: var(--bg-card); backdrop-filter: blur(18px);
+  clip-path: var(--chamfer);
+  width: 480px; max-width: 94vw; max-height: 90vh;
+  padding: 24px 26px 20px;
+  display: flex; flex-direction: column; gap: 14px;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.1);
+  overflow-y: auto;
+  border: 1px solid rgba(45, 212, 191, 0.25);
+}
+
+.setup-header { display: flex; align-items: center; justify-content: space-between; }
+.brand { display: flex; align-items: center; gap: 10px; }
+.med-cross-badge {
+  width: 34px; height: 34px; border-radius: 8px;
+  background: var(--med-red); color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 900; font-size: 22px; box-shadow: 0 0 14px rgba(239,68,68,0.45);
+}
+.setup-header h1 {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 800; font-size: 26px; letter-spacing: 0.5px;
+}
+.round-pill {
+  font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 700;
+  background: rgba(20, 184, 166, 0.2); border: 1px solid var(--teal);
+  color: var(--mint); padding: 4px 10px; border-radius: 20px;
+}
+
+/* Mode Toggle: Đấu 1 vs Đấu Đội */
+.mode-bar {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+  background: var(--bg-input); padding: 4px; border-radius: 10px;
+  border: 1px solid var(--border);
+}
+.mode-btn {
+  padding: 9px 12px; border: none; border-radius: 8px;
+  background: transparent; color: var(--text-secondary);
+  font-family: 'Nunito', sans-serif; font-weight: 800; font-size: 14px;
+  cursor: pointer; transition: all 0.2s;
+}
+.mode-btn.active {
+  background: var(--teal); color: #042f2e;
+  box-shadow: 0 2px 10px rgba(20, 184, 166, 0.35);
+}
+
+/* Team Config Panel */
+.team-panel {
+  background: rgba(7, 30, 45, 0.85);
+  border: 1px solid var(--border);
+  clip-path: var(--chamfer-sm);
+  padding: 12px 14px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.team-panel.hidden { display: none; }
+.team-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  font-size: 13px; font-weight: 700; color: var(--text-secondary);
+}
+.team-select, .team-num-input {
+  background: var(--bg-primary); border: 1px solid var(--border);
+  color: #fff; font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 700;
+  padding: 6px 10px; border-radius: 6px; outline: none;
+}
+.team-select:focus, .team-num-input:focus { border-color: var(--teal-light); }
+
+.team-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.team-chip {
+  padding: 5px 11px; border-radius: 6px; border: 1px solid var(--border);
+  background: var(--bg-primary); color: var(--text-secondary);
+  font-size: 12px; font-weight: 700; cursor: pointer; transition: all 0.2s;
+}
+.team-chip.active {
+  background: var(--gold); color: #071926; border-color: var(--gold);
+}
+
+/* Entry textarea */
+.entry-area {
+  background: var(--bg-input); border: 1px solid var(--border);
+  clip-path: var(--chamfer-sm); padding: 12px 14px; position: relative;
+}
+.entry-label {
+  font-size: 12px; font-weight: 700; color: var(--text-secondary);
+  margin-bottom: 6px; padding-right: 30px; display: flex; justify-content: space-between;
+}
+#names-input {
+  width: 100%; height: 130px; resize: none; border: none; outline: none;
+  background: transparent; color: #fff;
+  font-family: 'JetBrains Mono', monospace; font-size: 13.5px; line-height: 1.55;
+}
+#names-input::placeholder { color: #567d8f; }
+.clear-textarea {
+  position: absolute; top: 8px; right: 10px;
+  background: rgba(255,255,255,0.08); border: none; color: var(--text-secondary);
+  width: 24px; height: 24px; border-radius: 6px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+.clear-textarea:hover { background: var(--med-red); color: #fff; }
+
+.action-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.action-btn {
+  padding: 7px 12px; border: 1px solid var(--border);
+  background: rgba(16, 56, 78, 0.8); color: #fff;
+  font-family: 'Nunito', sans-serif; font-weight: 700; font-size: 12.5px;
+  clip-path: var(--chamfer-sm); cursor: pointer; transition: all 0.2s;
+}
+.action-btn:hover { border-color: var(--teal-light); background: rgba(20, 75, 102, 0.95); }
+.action-btn.teal { background: var(--teal); border-color: var(--teal); color: #042f2e; }
+.action-btn.teal:hover { background: var(--teal-light); }
+
+/* Quick settings row */
+.quick-settings {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: 12.5px; color: var(--text-secondary); font-weight: 700;
+}
+.seg-group { display: flex; gap: 3px; background: var(--bg-input); padding: 3px; border-radius: 8px; }
+.seg-btn {
+  padding: 4px 10px; border: none; border-radius: 6px;
+  background: transparent; color: var(--text-secondary);
+  font-family: 'Nunito', sans-serif; font-weight: 700; font-size: 12px; cursor: pointer;
+}
+.seg-btn.active { background: var(--teal); color: #042f2e; }
+
+/* Primary CTA */
+.gold-btn {
+  width: 100%; padding: 13px 20px; border: none;
+  background: var(--gold-gradient); color: #071926;
+  font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 20px;
+  letter-spacing: 1.5px; clip-path: var(--chamfer); cursor: pointer;
+  position: relative; overflow: hidden; transition: transform 0.2s;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.gold-btn:hover { transform: scale(1.02); }
+.gold-btn .count {
+  background: #071926; color: var(--gold);
+  font-family: 'JetBrains Mono', monospace; font-size: 15px;
+  padding: 2px 8px; border-radius: 6px;
+}
+
+/* ═══════════ STAGING OVERLAY ═══════════ */
+#staging-overlay {
+  position: fixed; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+  padding-top: 22px;
+  gap: 10px; z-index: 15; transition: opacity 0.35s, visibility 0.35s;
+}
+#staging-overlay.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+.staging-banner {
+  background: rgba(7, 25, 38, 0.85); backdrop-filter: blur(10px);
+  border: 1px solid var(--teal); padding: 8px 20px; border-radius: 24px;
+  font-family: 'Barlow Condensed', sans-serif; font-size: 20px; font-weight: 700;
+  color: var(--mint); letter-spacing: 1px;
+}
+.staging-actions { display: flex; gap: 12px; align-items: center; }
+.staging-btn {
+  padding: 10px 20px; border: 1px solid var(--border);
+  background: rgba(13, 43, 62, 0.9); color: #fff;
+  font-family: 'Nunito', sans-serif; font-weight: 700; font-size: 14px;
+  clip-path: var(--chamfer-sm); cursor: pointer;
+}
+.staging-btn:hover { border-color: var(--teal-light); }
+.staging-start {
+  padding: 15px 40px; border: none;
+  background: var(--gold-gradient); color: #071926;
+  font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 25px;
+  letter-spacing: 1.5px; clip-path: var(--chamfer); cursor: pointer;
+}
+.staging-start:hover { transform: scale(1.03); }
+.staging-hint { font-size: 12px; color: var(--text-secondary); font-family: 'JetBrains Mono', monospace; }
+
+/* ═══════════ RACE HUD ═══════════ */
+#race-hud {
+  position: fixed; top: 0; left: 0; width: 100%; z-index: 20; padding: 12px 16px;
+  display: flex; justify-content: center; transition: opacity 0.35s, visibility 0.35s;
+}
+#race-hud.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+.hud-panel {
+  background: rgba(7, 25, 38, 0.88); backdrop-filter: blur(12px);
+  border: 1px solid rgba(45, 212, 191, 0.3);
+  clip-path: var(--chamfer-sm);
+  padding: 10px 20px; display: flex; align-items: center; gap: 20px; flex-wrap: wrap;
+}
+.hud-timer { font-family: 'JetBrains Mono', monospace; font-size: 22px; font-weight: 700; color: var(--gold); min-width: 72px; }
+.hud-leader { font-family: 'Barlow Condensed', sans-serif; font-size: 20px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+.hud-leader .rank { color: var(--gold); }
+.hud-distance { font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--text-secondary); }
+.hud-minimap {
+  width: 190px; height: 20px; background: rgba(255,255,255,0.08);
+  border-radius: 10px; position: relative; overflow: hidden; border: 1px solid rgba(255,255,255,0.12);
+}
+
+#race-controls {
+  position: fixed; bottom: 20px; right: 20px; z-index: 20; display: flex; gap: 8px;
+}
+#race-controls.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+.ctrl-btn {
+  width: 44px; height: 44px; border-radius: 10px;
+  background: rgba(7, 25, 38, 0.88); border: 1px solid var(--border);
+  color: #fff; font-size: 18px; cursor: pointer;
+}
+.ctrl-btn:hover { border-color: var(--teal-light); }
+
+#go-flash {
+  position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 110px;
+  color: var(--gold); z-index: 25; opacity: 0; pointer-events: none;
+  text-shadow: 0 4px 25px rgba(251, 191, 36, 0.5);
+}
+#go-flash.show { animation: goFlash 1.1s ease-out forwards; }
+@keyframes goFlash {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.3); }
+  20% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
+  75% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.4); }
+}
+
+/* ═══════════ WINNER & NEXT ROUND MODAL ═══════════ */
+#winner-screen {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  z-index: 30; background: rgba(4, 15, 24, 0.8); backdrop-filter: blur(8px);
+  transition: opacity 0.4s, visibility 0.4s;
+}
+#winner-screen.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+.winner-card {
+  background: rgba(11, 35, 52, 0.98);
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  clip-path: var(--chamfer); padding: 26px 30px; text-align: center;
+  width: 460px; max-width: 94vw; max-height: 92vh; overflow-y: auto;
+  box-shadow: 0 24px 80px rgba(0,0,0,0.65);
+  animation: popIn 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes popIn { 0% { transform: scale(0.6); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+
+.winner-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: rgba(251, 191, 36, 0.15); border: 1px solid var(--gold);
+  padding: 4px 14px; border-radius: 20px; margin-bottom: 10px;
+  font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 14px; color: var(--gold);
+}
+.winner-name {
+  font-family: 'Barlow Condensed', sans-serif; font-weight: 800;
+  font-size: 34px; color: #fff; margin-bottom: 4px;
+}
+.winner-sub { font-size: 14px; color: var(--mint); margin-bottom: 12px; font-weight: 700; }
+.winner-stats {
+  display: flex; justify-content: center; gap: 18px; margin-bottom: 16px;
+  font-family: 'JetBrains Mono', monospace; font-size: 12.5px; color: var(--text-secondary);
+}
+
+/* Next Round Prompt Box */
+.next-round-box {
+  background: rgba(7, 25, 38, 0.85);
+  border: 1px solid var(--teal);
+  clip-path: var(--chamfer-sm);
+  padding: 14px 16px; margin-bottom: 16px;
+  text-align: left; display: flex; flex-direction: column; gap: 10px;
+}
+.next-round-title {
+  font-family: 'Barlow Condensed', sans-serif; font-weight: 800;
+  font-size: 17px; color: var(--teal-light); letter-spacing: 0.5px;
+}
+.nr-field {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  font-size: 13px; font-weight: 700; color: #e2f1f8;
+}
+.nr-input {
+  width: 90px; padding: 6px 10px; background: var(--bg-primary);
+  border: 1px solid var(--border); border-radius: 6px; color: var(--gold);
+  font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 700; text-align: center;
+}
+.nr-chips { display: flex; gap: 5px; flex-wrap: wrap; }
+.nr-chip {
+  padding: 3px 9px; border-radius: 6px; border: 1px solid var(--border);
+  background: var(--bg-primary); color: var(--text-secondary);
+  font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.nr-chip:hover, .nr-chip.active { border-color: var(--gold); color: var(--gold); }
+.nr-preview {
+  font-size: 12px; color: var(--text-secondary); font-family: 'JetBrains Mono', monospace;
+}
+
+.winner-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.winner-btn {
+  padding: 10px 16px; border: 1px solid var(--border);
+  background: rgba(16, 56, 78, 0.9); color: #fff;
+  font-family: 'Nunito', sans-serif; font-weight: 700; font-size: 13px;
+  clip-path: var(--chamfer-sm); cursor: pointer;
+}
+.winner-btn:hover { border-color: var(--teal-light); }
+.winner-btn.gold {
+  background: var(--gold-gradient); color: #071926; border: none;
+  font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 17px;
+  padding: 11px 22px;
+}
+
+/* ═══════════ RESULTS MODAL ═══════════ */
+#results-screen {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  z-index: 35; background: rgba(4, 15, 24, 0.6);
+  transition: opacity 0.35s, visibility 0.35s;
+}
+#results-screen.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+.results-card {
+  background: var(--bg-card); backdrop-filter: blur(20px);
+  clip-path: var(--chamfer); padding: 24px 28px;
+  width: 440px; max-width: 94vw; max-height: 82vh; overflow-y: auto;
+  border: 1px solid var(--border);
+}
+.results-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.results-header h2 { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 22px; }
+.result-row {
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+  border-radius: 8px; margin-bottom: 4px; background: rgba(255,255,255,0.03);
+}
+.result-row.gold { background: rgba(251, 191, 36, 0.12); border: 1px solid rgba(251,191,36,0.3); }
+.result-rank {
+  width: 28px; height: 28px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 13px;
+}
+.result-rank.r1 { background: var(--gold); color: #071926; }
+.result-rank.r2 { background: #cbd5e1; color: #071926; }
+.result-rank.r3 { background: #d97706; color: #fff; }
+.result-rank.r4 { background: rgba(255,255,255,0.1); color: var(--text-secondary); }
+.result-name { flex: 1; font-weight: 700; font-size: 14px; }
+.result-team { font-size: 11px; padding: 2px 7px; border-radius: 10px; background: rgba(20,184,166,0.2); color: var(--mint); }
+.result-time { font-family: 'JetBrains Mono', monospace; font-size: 12.5px; color: var(--text-secondary); }
+
+/* ═══════════ QUICK FILL MODAL ═══════════ */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.55); backdrop-filter: blur(4px);
+  display: flex; align-items: center; justify-content: center; z-index: 40;
+}
+.modal-overlay.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+.modal-card {
+  background: var(--bg-primary); border: 1px solid var(--teal);
+  clip-path: var(--chamfer); padding: 22px 24px; width: 350px; max-width: 92vw;
+}
+.modal-card h3 { font-family: 'Barlow Condensed', sans-serif; font-size: 20px; margin-bottom: 12px; }
+.modal-input {
+  width: 100%; padding: 9px 12px; background: var(--bg-input);
+  border: 1px solid var(--border); color: #fff; border-radius: 8px;
+  font-family: 'JetBrains Mono', monospace; font-size: 14px; margin-bottom: 10px; outline: none;
+}
+.chip-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+.chip {
+  padding: 5px 12px; background: rgba(255,255,255,0.08); border: 1px solid var(--border);
+  border-radius: 16px; font-size: 12.5px; font-weight: 700; cursor: pointer;
+}
+.chip:hover { border-color: var(--teal-light); }
+.modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+</style>
+</head>
+<body>
+
+<canvas id="race-canvas"></canvas>
+<canvas id="confetti-canvas"></canvas>
+
+<!-- ═══════════ SETUP SCREEN ═══════════ -->
+<div id="setup-screen" class="screen">
+  <div class="setup-card">
+    <div class="setup-header">
+      <div class="brand">
+        <div class="med-cross-badge">+</div>
+        <h1>Đường Đua Y Tế</h1>
+      </div>
+      <span class="round-pill" id="round-pill">Vòng 1</span>
+    </div>
+
+    <!-- Mode Toggle: Đấu 1 vs Đấu Đội -->
+    <div class="mode-bar">
+      <button class="mode-btn active" id="mode-solo-btn" onclick="setGameMode('solo')">🩺 Đấu 1 (Cá nhân)</button>
+      <button class="mode-btn" id="mode-team-btn" onclick="setGameMode('team')">🏥 Đấu Đội (Team)</button>
+    </div>
+
+    <!-- Team Configuration (only visible in Team mode) -->
+    <div class="team-panel hidden" id="team-panel">
+      <div class="team-row">
+        <span>Số lượng đội chia đều:</span>
+        <select class="team-select" id="team-count-select" onchange="onTeamConfigChange()">
+          <option value="2">2 Đội</option>
+          <option value="3">3 Đội</option>
+          <option value="4" selected>4 Đội</option>
+          <option value="5">5 Đội</option>
+          <option value="6">6 Đội</option>
+        </select>
+      </div>
+      <div class="team-row" style="flex-direction:column; align-items:flex-start; gap:6px;">
+        <span>Chọn đội thi đấu vòng này:</span>
+        <div class="team-chips" id="setup-team-chips"></div>
+      </div>
+    </div>
+
+    <!-- Entry List -->
+    <div class="entry-area">
+      <div class="entry-label">
+        <span>Danh sách số / thí sinh (mỗi dòng 1 mục)</span>
+        <span id="active-filter-label" style="color:var(--mint);"></span>
+      </div>
+      <textarea id="names-input" placeholder="Nhập số hoặc tên, mỗi dòng 1 mục...">1
+2
+3
+4
+5
+6
+7
+8</textarea>
+      <button class="clear-textarea" onclick="clearNames()" title="Xóa hết">✕</button>
+    </div>
+
+    <div class="action-row">
+      <button class="action-btn teal" onclick="showQuickFill()">⚡ Tạo nhanh dãy số</button>
+      <button class="action-btn" onclick="addRunner()">➕ Thêm</button>
+      <button class="action-btn" onclick="removeRunner()">➖ Bớt</button>
+      <button class="action-btn" onclick="resetNames()">🔄 Mặc định</button>
+    </div>
+
+    <!-- Quick settings -->
+    <div class="quick-settings">
+      <span>📏 Đường đua:</span>
+      <div class="seg-group" id="course-options">
+        <button class="seg-btn" data-val="200">Nhanh</button>
+        <button class="seg-btn active" data-val="500">Vừa</button>
+        <button class="seg-btn" data-val="900">Dài</button>
+      </div>
+      <div class="seg-group" id="sound-options">
+        <button class="seg-btn active" data-val="on">🔊</button>
+        <button class="seg-btn" data-val="off">🔇</button>
+      </div>
+    </div>
+
+    <button class="gold-btn" onclick="goToStaging()">
+      🚑 VÀO VẠCH XUẤT PHÁT <span class="count" id="duck-count">8</span>
+    </button>
+  </div>
+</div>
+
+<!-- ═══════════ STAGING OVERLAY ═══════════ -->
+<div id="staging-overlay" class="hidden">
+  <div class="staging-banner" id="staging-banner">VÒNG 1 · ĐẤU 1</div>
+  <div class="staging-actions">
+    <button class="staging-btn" onclick="goToSetup()">◀ Quay lại</button>
+    <button class="staging-start" onclick="startRace()">▶ BẮT ĐẦU ĐUA</button>
+    <button class="staging-btn" onclick="shuffleDucks()">🔀 Xáo trộn</button>
+  </div>
+  <span class="staging-hint">NHẤN CTRL + ENTER ĐỂ BẮT ĐẦU NHANH</span>
+</div>
+
+<!-- ═══════════ RACE HUD ═══════════ -->
+<div id="race-hud" class="hidden">
+  <div class="hud-panel">
+    <div class="hud-timer" id="hud-timer">0.00s</div>
+    <div class="hud-leader">
+      <span class="rank">#1</span>
+      <span id="hud-leader-name">—</span>
+    </div>
+    <div class="hud-distance" id="hud-distance">500 m</div>
+    <div class="hud-minimap" id="hud-minimap"></div>
+  </div>
+</div>
+
+<div id="race-controls" class="hidden">
+  <button class="ctrl-btn" onclick="togglePause()" id="pause-btn" title="Tạm dừng (Space)">⏸</button>
+  <button class="ctrl-btn" onclick="toggleSound()" id="sound-btn" title="Âm thanh (M)">🔊</button>
+  <button class="ctrl-btn" onclick="stopRace()" title="Kết thúc ngay (S)">⏹</button>
+</div>
+
+<div id="go-flash">XUẤT PHÁT!</div>
+
+<!-- ═══════════ WINNER & NEXT ROUND SCREEN ═══════════ -->
+<div id="winner-screen" class="hidden">
+  <div class="winner-card">
+    <div class="winner-badge" id="winner-badge">🏆 QUÁN QUÂN VÒNG 1</div>
+    <div class="winner-name" id="winner-name">—</div>
+    <div class="winner-sub" id="winner-sub">Chúc mừng chiến thắng!</div>
+    <div class="winner-stats">
+      <span>⏱ <b id="winner-time">0.00s</b></span>
+      <span>🏥 <b id="winner-mode-stat">Đấu 1</b></span>
+      <span>👥 <b id="winner-count">8</b></span>
+    </div>
+
+    <!-- Hỏi bỏ bớt bao nhiêu số & thi đấu đội mấy cho vòng tiếp theo -->
+    <div class="next-round-box">
+      <div class="next-round-title">📋 CHUẨN BỊ VÒNG TIẾP THEO</div>
+
+      <div class="nr-field">
+        <span>Bỏ bớt bao nhiêu số ra?</span>
+        <input type="number" class="nr-input" id="elim-count" value="1" min="0" oninput="updateNextRoundPreview()">
+      </div>
+
+      <div class="nr-chips">
+        <span class="nr-chip" onclick="setElimCount(0)">0 (Giữ nguyên)</span>
+        <span class="nr-chip active" onclick="setElimCount(1)">1</span>
+        <span class="nr-chip" onclick="setElimCount(3)">3</span>
+        <span class="nr-chip" onclick="setElimCount(5)">5</span>
+        <span class="nr-chip" onclick="setElimCount(10)">10</span>
+      </div>
+
+      <div class="nr-field">
+        <span>Loại theo thứ tự:</span>
+        <select class="team-select" id="elim-direction" onchange="updateNextRoundPreview()">
+          <option value="top">Bỏ top đầu (về nhất/nhì...)</option>
+          <option value="bottom">Bỏ top cuối (về chót)</option>
+        </select>
+      </div>
+
+      <div class="nr-field">
+        <span>Vòng sau thi đấu đội mấy?</span>
+        <select class="team-select" id="next-team-select" onchange="updateNextRoundPreview()"></select>
+      </div>
+
+      <div class="nr-preview" id="nr-preview">Còn lại: 7 số cho vòng tiếp theo</div>
+    </div>
+
+    <div class="winner-actions">
+      <button class="winner-btn gold" onclick="proceedNextRound()">▶ TIẾP TỤC VÒNG SAU</button>
+      <button class="winner-btn" onclick="showResults()">📊 Bảng xếp hạng</button>
+      <button class="winner-btn" onclick="goToSetup()">⚙ Cài đặt</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ FULL RESULTS MODAL ═══════════ -->
+<div id="results-screen" class="hidden">
+  <div class="results-card">
+    <div class="results-header">
+      <h2>📊 BẢNG XẾP HẠNG VÒNG <span id="res-round">1</span></h2>
+      <button class="winner-btn" onclick="hideResults()">✕ Đóng</button>
+    </div>
+    <div id="results-list"></div>
+  </div>
+</div>
+
+<!-- ═══════════ QUICK FILL MODAL ═══════════ -->
+<div id="quickfill-modal" class="modal-overlay hidden">
+  <div class="modal-card">
+    <h3>⚡ Tạo nhanh dãy số</h3>
+    <label style="font-size:12.5px;color:var(--text-secondary);display:block;margin-bottom:4px;">Số lượng (ví dụ 1 đến N):</label>
+    <input class="modal-input" type="number" id="qf-count" value="20" min="2" max="500">
+    <label style="font-size:12.5px;color:var(--text-secondary);display:block;margin-bottom:4px;">Tiền tố (để trống nếu chỉ dùng số):</label>
+    <input class="modal-input" type="text" id="qf-prefix" value="" placeholder="VD: Số  hoặc để trống">
+    <div class="chip-row">
+      <span class="chip" onclick="setQFCount(10)">10</span>
+      <span class="chip" onclick="setQFCount(20)">20</span>
+      <span class="chip" onclick="setQFCount(50)">50</span>
+      <span class="chip" onclick="setQFCount(100)">100</span>
+      <span class="chip" onclick="setQFCount(250)">250</span>
+    </div>
+    <div class="modal-actions">
+      <button class="action-btn" onclick="hideQuickFill()">Hủy</button>
+      <button class="action-btn teal" onclick="doQuickFill()">Tạo danh sách</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+// MEDICAL THEME PALETTES
+// ═══════════════════════════════════════════
+const TEAM_COLORS = [
+  '#14b8a6', // Đội 1: Xanh phẫu thuật
+  '#38bdf8', // Đội 2: Xanh y khoa
+  '#f43f5e', // Đội 3: Đỏ cấp cứu
+  '#fbbf24', // Đội 4: Vàng bảo hộ
+  '#a78bfa', // Đội 5: Tím xét nghiệm
+  '#4ade80'  // Đội 6: Xanh hồi sức
+];
+
+const SOLO_COLORS = [
+  '#38bdf8', '#14b8a6', '#fbbf24', '#f472b6', '#a78bfa',
+  '#4ade80', '#fb923c', '#22d3ee', '#f87171', '#facc15'
+];
+
+// ═══════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════
+let gameState = 'setup'; // setup | staging | racing | winner
+let gameMode = 'solo';   // solo | team
+let teamCount = 4;
+let selectedTeam = 'all'; // 'all' or 1..teamCount
+let roundNumber = 1;
+
+let masterEntries = []; // [{ name, team }]
+let ducks = [];
+let finishedDucks = [];
+let raceTime = 0;
+let courseLength = 500;
+let cameraX = 0;
+let isPaused = false;
+let soundEnabled = true;
+let lastTimestamp = 0;
+let lastLeader = null;
+let confettiParticles = [];
+let confettiActive = false;
+let confettiSpawnTimer = 0;
+let audioCtx = null;
+
+const canvas = document.getElementById('race-canvas');
+const ctx = canvas.getContext('2d');
+const confettiCanvas = document.getElementById('confetti-canvas');
+const confCtx = confettiCanvas.getContext('2d');
+
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  confettiCanvas.width = window.innerWidth;
+  confettiCanvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+const PIXELS_PER_METER = 3.2;
+function getRiverTop() { return canvas.height * 0.28; }
+function getRiverBottom() { return canvas.height * 0.86; }
+function getRiverHeight() { return getRiverBottom() - getRiverTop(); }
+function getWorldWidth() { return courseLength * PIXELS_PER_METER + canvas.width; }
+
+// ═══════════════════════════════════════════
+// DUCK (MEDICAL) CLASS
+// ═══════════════════════════════════════════
+class MedicalDuck {
+  constructor(name, team, lane, totalLanes, color) {
+    this.name = name;
+    this.team = team; // null in solo, or 1..N in team
+    this.lane = lane;
+    this.color = color;
+    this.position = 0;
+    this.finished = false;
+    this.finishTime = 0;
+    this.rank = lane + 1;
+
+    const targetTime = 14 + courseLength / 75;
+    this.baseSpeed = courseLength / targetTime;
+    this.currentSpeed = this.baseSpeed;
+
+    this.freq1 = 0.5 + Math.random() * 0.8;
+    this.freq2 = 1.3 + Math.random() * 1.4;
+    this.phase1 = Math.random() * Math.PI * 2;
+    this.phase2 = Math.random() * Math.PI * 2;
+    this.amp1 = 0.14 + Math.random() * 0.09;
+    this.amp2 = 0.07 + Math.random() * 0.06;
+
+    this.bobPhase = Math.random() * Math.PI * 2;
+    this.wobble = 0;
+
+    const rTop = getRiverTop();
+    const rH = getRiverHeight();
+    const laneH = rH / Math.max(1, totalLanes);
+    this.baseY = rTop + lane * laneH + laneH / 2;
+    this.y = this.baseY;
+  }
+
+  update(dt, time) {
+    if (this.finished) return;
+    const speedMod = 1 +
+      this.amp1 * Math.sin(time * this.freq1 + this.phase1) +
+      this.amp2 * Math.sin(time * this.freq2 + this.phase2);
+    const noise = (Math.random() - 0.5) * 0.05;
+    this.currentSpeed = Math.max(this.baseSpeed * 0.5, Math.min(this.baseSpeed * 1.65, this.baseSpeed * (speedMod + noise)));
+    this.position += this.currentSpeed * dt;
+
+    this.bobPhase += dt * 3.5;
+    this.y = this.baseY + Math.sin(this.bobPhase) * 3.5;
+    this.wobble = Math.sin(this.bobPhase * 0.7) * 3;
+
+    if (this.position >= courseLength) {
+      this.position = courseLength;
+      this.finished = true;
+      this.finishTime = time;
+    }
+  }
+
+  getScreenX() {
+    return (this.position * PIXELS_PER_METER) - cameraX + 140;
+  }
+}
+
+// ═══════════════════════════════════════════
+// SETUP & TEAM LOGIC
+// ═══════════════════════════════════════════
+const namesInput = document.getElementById('names-input');
+
+function getRawNames() {
+  return namesInput.value.split('\n').map(s => s.trim()).filter(Boolean);
+}
+
+function buildMasterEntries() {
+  const names = getRawNames();
+  masterEntries = names.map((name, idx) => ({
+    name,
+    team: gameMode === 'team' ? (idx % teamCount) + 1 : null
+  }));
+}
+
+function getFilteredEntries() {
+  buildMasterEntries();
+  if (gameMode === 'team' && selectedTeam !== 'all') {
+    const t = parseInt(selectedTeam);
+    return masterEntries.filter(e => e.team === t);
+  }
+  return masterEntries;
+}
+
+function updateDuckCount() {
+  const filtered = getFilteredEntries();
+  document.getElementById('duck-count').textContent = filtered.length;
+  const lbl = document.getElementById('active-filter-label');
+  if (gameMode === 'team') {
+    lbl.textContent = selectedTeam === 'all' ? `Tất cả ${teamCount} đội` : `Đang chọn: Đội ${selectedTeam}`;
+  } else {
+    lbl.textContent = 'Đấu 1 (Cá nhân)';
+  }
+}
+
+namesInput.addEventListener('input', updateDuckCount);
+
+function setGameMode(mode) {
+  gameMode = mode;
+  document.getElementById('mode-solo-btn').classList.toggle('active', mode === 'solo');
+  document.getElementById('mode-team-btn').classList.toggle('active', mode === 'team');
+  document.getElementById('team-panel').classList.toggle('hidden', mode !== 'team');
+  if (mode === 'team') renderSetupTeamChips();
+  updateDuckCount();
+}
+
+function onTeamConfigChange() {
+  teamCount = parseInt(document.getElementById('team-count-select').value);
+  if (selectedTeam !== 'all' && parseInt(selectedTeam) > teamCount) {
+    selectedTeam = 'all';
+  }
+  renderSetupTeamChips();
+  updateDuckCount();
+}
+
+function renderSetupTeamChips() {
+  const container = document.getElementById('setup-team-chips');
+  container.innerHTML = '';
+
+  const allChip = document.createElement('button');
+  allChip.className = 'team-chip' + (selectedTeam === 'all' ? ' active' : '');
+  allChip.textContent = 'Tất cả đội';
+  allChip.onclick = () => { selectedTeam = 'all'; renderSetupTeamChips(); updateDuckCount(); };
+  container.appendChild(allChip);
+
+  for (let i = 1; i <= teamCount; i++) {
+    const chip = document.createElement('button');
+    chip.className = 'team-chip' + (String(selectedTeam) === String(i) ? ' active' : '');
+    chip.textContent = `Đội ${i}`;
+    chip.onclick = () => { selectedTeam = i; renderSetupTeamChips(); updateDuckCount(); };
+    container.appendChild(chip);
+  }
+}
+
+function clearNames() { namesInput.value = ''; updateDuckCount(); }
+function resetNames() { namesInput.value = '1\n2\n3\n4\n5\n6\n7\n8'; roundNumber = 1; document.getElementById('round-pill').textContent = 'Vòng 1'; updateDuckCount(); }
+function addRunner() {
+  const n = getRawNames().length + 1;
+  namesInput.value += (namesInput.value.trim() ? '\n' : '') + n;
+  updateDuckCount();
+}
+function removeRunner() {
+  const lines = getRawNames();
+  lines.pop();
+  namesInput.value = lines.join('\n');
+  updateDuckCount();
+}
+
+function showQuickFill() { document.getElementById('quickfill-modal').classList.remove('hidden'); }
+function hideQuickFill() { document.getElementById('quickfill-modal').classList.add('hidden'); }
+function setQFCount(n) { document.getElementById('qf-count').value = n; }
+function doQuickFill() {
+  const count = Math.min(500, Math.max(2, parseInt(document.getElementById('qf-count').value) || 20));
+  const prefix = document.getElementById('qf-prefix').value;
+  const arr = [];
+  for (let i = 1; i <= count; i++) arr.push(prefix ? `${prefix}${i}` : `${i}`);
+  namesInput.value = arr.join('\n');
+  updateDuckCount();
+  hideQuickFill();
+}
+
+document.querySelectorAll('#course-options .seg-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#course-options .seg-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    courseLength = parseInt(btn.dataset.val);
+  });
+});
+
+document.querySelectorAll('#sound-options .seg-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#sound-options .seg-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    soundEnabled = btn.dataset.val === 'on';
+    document.getElementById('sound-btn').textContent = soundEnabled ? '🔊' : '🔇';
+  });
+});
+
+// ═══════════════════════════════════════════
+// GAME FLOW
+// ═══════════════════════════════════════════
+function showScreen(id) {
+  ['setup-screen', 'staging-overlay', 'race-hud', 'race-controls', 'winner-screen', 'results-screen'].forEach(
+    s => document.getElementById(s).classList.add('hidden')
+  );
+  if (id) document.getElementById(id).classList.remove('hidden');
+}
+
+function goToSetup() {
+  gameState = 'setup';
+  isPaused = false;
+  stopConfetti();
+  document.getElementById('round-pill').textContent = `Vòng ${roundNumber}`;
+  showScreen('setup-screen');
+}
+
+function goToStaging() {
+  const entries = getFilteredEntries();
+  if (entries.length < 2) {
+    alert('Cần ít nhất 2 số/thí sinh trong vòng này để bắt đầu đua!');
+    return;
+  }
+  gameState = 'staging';
+  createDucks(entries);
+  const modeText = gameMode === 'team'
+    ? (selectedTeam === 'all' ? `ĐẤU ĐỘI (TẤT CẢ ${teamCount} ĐỘI)` : `ĐẤU ĐỘI · ĐỘI ${selectedTeam}`)
+    : 'ĐẤU 1 (CÁ NHÂN)';
+  document.getElementById('staging-banner').textContent = `VÒNG ${roundNumber} · ${modeText} · ${entries.length} THÍ SINH`;
+  showScreen('staging-overlay');
+}
+
+function createDucks(entries) {
+  ducks = [];
+  finishedDucks = [];
+  const total = entries.length;
+  entries.forEach((entry, i) => {
+    const color = gameMode === 'team'
+      ? TEAM_COLORS[(entry.team - 1) % TEAM_COLORS.length]
+      : SOLO_COLORS[i % SOLO_COLORS.length];
+    ducks.push(new MedicalDuck(entry.name, entry.team, i, total, color));
+  });
+  cameraX = 0;
+  raceTime = 0;
+  lastLeader = null;
+}
+
+function shuffleDucks() {
+  const entries = ducks.map(d => ({ name: d.name, team: d.team }));
+  for (let i = entries.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [entries[i], entries[j]] = [entries[j], entries[i]];
+  }
+  createDucks(entries);
+}
+
+function startRace() {
+  gameState = 'racing';
+  raceTime = 0;
+  isPaused = false;
+  lastTimestamp = performance.now();
+  finishedDucks = [];
+  ducks.forEach(d => { d.position = 0; d.finished = false; d.finishTime = 0; });
+
+  showScreen(null);
+  document.getElementById('race-hud').classList.remove('hidden');
+  document.getElementById('race-controls').classList.remove('hidden');
+
+  const goEl = document.getElementById('go-flash');
+  goEl.classList.remove('show');
+  void goEl.offsetWidth;
+  goEl.classList.add('show');
+
+  if (soundEnabled) playStartSound();
+}
+
+function stopRace() {
+  ducks.forEach(d => {
+    if (!d.finished) {
+      d.finished = true;
+      d.finishTime = raceTime + (courseLength - d.position) / Math.max(1, d.baseSpeed);
+    }
+  });
+  endRace();
+}
+
+function endRace() {
+  gameState = 'winner';
+  finishedDucks = [...ducks].sort((a, b) => a.finishTime - b.finishTime);
+  finishedDucks.forEach((d, i) => d.rank = i + 1);
+
+  document.getElementById('race-hud').classList.add('hidden');
+  document.getElementById('race-controls').classList.add('hidden');
+
+  const winner = finishedDucks[0];
+  document.getElementById('winner-badge').textContent = `🏆 QUÁN QUÂN VÒNG ${roundNumber}`;
+  document.getElementById('winner-name').textContent = winner.team ? `${winner.name} (Đội ${winner.team})` : winner.name;
+
+  if (gameMode === 'team' && selectedTeam === 'all') {
+    // Tính đội thắng dựa trên thành tích cao nhất / trung bình
+    document.getElementById('winner-sub').textContent = `Đội ${winner.team} giành vị trí #1 xuất sắc!`;
+  } else {
+    document.getElementById('winner-sub').textContent = `Chúc mừng ${winner.name} về đích đầu tiên!`;
+  }
+
+  document.getElementById('winner-time').textContent = winner.finishTime.toFixed(2) + 's';
+  document.getElementById('winner-mode-stat').textContent = gameMode === 'team' ? 'Đấu Đội' : 'Đấu 1';
+  document.getElementById('winner-count').textContent = ducks.length;
+
+  populateNextRoundControls();
+  document.getElementById('winner-screen').classList.remove('hidden');
+
+  startConfetti();
+  if (soundEnabled) playWinSound();
+}
+
+// ═══════════════════════════════════════════
+// NEXT ROUND: BỎ BỚT BAO NHIÊU SỐ & THI ĐẤU ĐỘI MẤY
+// ═══════════════════════════════════════════
+function populateNextRoundControls() {
+  const nextTeamSel = document.getElementById('next-team-select');
+  nextTeamSel.innerHTML = '';
+
+  const optSolo = document.createElement('option');
+  optSolo.value = 'solo';
+  optSolo.textContent = 'Đấu 1 (Cá nhân)';
+  nextTeamSel.appendChild(optSolo);
+
+  const optAll = document.createElement('option');
+  optAll.value = 'all';
+  optAll.textContent = `Tất cả ${teamCount} Đội`;
+  nextTeamSel.appendChild(optAll);
+
+  for (let i = 1; i <= teamCount; i++) {
+    const opt = document.createElement('option');
+    opt.value = String(i);
+    opt.textContent = `Đội ${i}`;
+    nextTeamSel.appendChild(opt);
+  }
+
+  if (gameMode === 'solo') {
+    nextTeamSel.value = 'solo';
+  } else {
+    nextTeamSel.value = String(selectedTeam);
+  }
+
+  const defaultElim = ducks.length > 2 ? 1 : 0;
+  document.getElementById('elim-count').value = defaultElim;
+  highlightElimChip(defaultElim);
+  updateNextRoundPreview();
+}
+
+function setElimCount(val) {
+  document.getElementById('elim-count').value = val;
+  highlightElimChip(val);
+  updateNextRoundPreview();
+}
+
+function highlightElimChip(val) {
+  document.querySelectorAll('.nr-chip').forEach(c => {
+    const num = parseInt(c.textContent);
+    c.classList.toggle('active', num === val);
+  });
+}
+
+function updateNextRoundPreview() {
+  const elim = Math.max(0, parseInt(document.getElementById('elim-count').value) || 0);
+  highlightElimChip(elim);
+  const remain = Math.max(0, ducks.length - elim);
+  const nextSel = document.getElementById('next-team-select').value;
+  const teamLabel = nextSel === 'solo' ? 'Đấu 1' : (nextSel === 'all' ? 'Tất cả đội' : `Đội ${nextSel}`);
+  document.getElementById('nr-preview').textContent =
+    `Còn lại: ${remain} số từ danh sách vừa đua · Chế độ: ${teamLabel}`;
+}
+
+function proceedNextRound() {
+  const elim = Math.max(0, parseInt(document.getElementById('elim-count').value) || 0);
+  const dir = document.getElementById('elim-direction').value;
+  const nextSel = document.getElementById('next-team-select').value;
+
+  if (elim >= finishedDucks.length) {
+    alert(`Không thể bỏ hết ${finishedDucks.length} số! Cần giữ lại ít nhất 2 số để đua.`);
+    return;
+  }
+
+  // Lấy danh sách sau khi bỏ bớt
+  let remainingDucks;
+  if (dir === 'top') {
+    remainingDucks = finishedDucks.slice(elim);
+  } else {
+    remainingDucks = finishedDucks.slice(0, finishedDucks.length - elim);
+  }
+
+  if (remainingDucks.length < 2) {
+    alert('Cần ít nhất 2 số để tiếp tục vòng sau!');
+    return;
+  }
+
+  // Cập nhật lại textarea với danh sách còn lại
+  namesInput.value = remainingDucks.map(d => d.name).join('\n');
+
+  // Cập nhật chế độ đấu / đội mấy
+  if (nextSel === 'solo') {
+    setGameMode('solo');
+  } else {
+    selectedTeam = nextSel === 'all' ? 'all' : parseInt(nextSel);
+    setGameMode('team');
+  }
+
+  roundNumber += 1;
+  document.getElementById('round-pill').textContent = `Vòng ${roundNumber}`;
+  stopConfetti();
+  goToStaging();
+}
+
+function showResults() {
+  document.getElementById('res-round').textContent = roundNumber;
+  const list = document.getElementById('results-list');
+  list.innerHTML = '';
+
+  finishedDucks.forEach((duck, i) => {
+    const row = document.createElement('div');
+    row.className = 'result-row' + (i === 0 ? ' gold' : '');
+    const rankCls = i < 3 ? `r${i+1}` : 'r4';
+    const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : '';
+    const teamBadge = duck.team ? `<span class="result-team">Đội ${duck.team}</span>` : '';
+    row.innerHTML = `
+      <div class="result-rank ${rankCls}">${i + 1}</div>
+      <div class="result-name">${medal} ${duck.name}</div>
+      ${teamBadge}
+      <div class="result-time">${duck.finishTime.toFixed(2)}s</div>
+    `;
+    list.appendChild(row);
+  });
+
+  document.getElementById('results-screen').classList.remove('hidden');
+}
+
+function hideResults() { document.getElementById('results-screen').classList.add('hidden'); }
+
+function togglePause() {
+  isPaused = !isPaused;
+  document.getElementById('pause-btn').textContent = isPaused ? '▶' : '⏸';
+  if (!isPaused) lastTimestamp = performance.now();
+}
+
+function toggleSound() {
+  soundEnabled = !soundEnabled;
+  document.getElementById('sound-btn').textContent = soundEnabled ? '🔊' : '🔇';
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === ' ' && gameState === 'racing') { e.preventDefault(); togglePause(); }
+  if ((e.key === 'm' || e.key === 'M') && gameState === 'racing') toggleSound();
+  if ((e.key === 's' || e.key === 'S') && gameState === 'racing') stopRace();
+  if (e.ctrlKey && e.key === 'Enter' && gameState === 'staging') startRace();
+});
+
+// ═══════════════════════════════════════════
+// MEDICAL ENVIRONMENT DRAWING
+// ═══════════════════════════════════════════
+function drawEnvironment(time) {
+  const w = canvas.width;
+  const h = canvas.height;
+  const rTop = getRiverTop();
+  const rBot = getRiverBottom();
+
+  // Top medical header wall (sterile dark teal-navy)
+  const topGrad = ctx.createLinearGradient(0, 0, 0, rTop);
+  topGrad.addColorStop(0, '#061824');
+  topGrad.addColorStop(1, '#0c3547');
+  ctx.fillStyle = topGrad;
+  ctx.fillRect(0, 0, w, rTop);
+
+  // ECG Heartbeat Monitor Banner at top
+  drawECGMonitor(time, rTop);
+
+  // Medical Track / Sterile Vitality Lane
+  const trackGrad = ctx.createLinearGradient(0, rTop, 0, rBot);
+  trackGrad.addColorStop(0, '#0f5266');
+  trackGrad.addColorStop(0.5, '#0b4456');
+  trackGrad.addColorStop(1, '#083444');
+  ctx.fillStyle = trackGrad;
+  ctx.fillRect(0, rTop, w, rBot - rTop);
+
+  // Sterile lane grid & pulse lines
+  drawMedicalTrackDetails(time, rTop, rBot);
+
+  // Bottom medical floor
+  const botGrad = ctx.createLinearGradient(0, rBot, 0, h);
+  botGrad.addColorStop(0, '#0c3547');
+  botGrad.addColorStop(1, '#051520');
+  ctx.fillStyle = botGrad;
+  ctx.fillRect(0, rBot, w, h - rBot);
+
+  // Track curbs (teal/white hospital stripes)
+  drawCurbs(rTop, rBot);
+
+  // Start & Finish
+  drawStartFinish(rTop, rBot);
+}
+
+function drawECGMonitor(time, rTop) {
+  const w = canvas.width;
+  const midY = rTop * 0.45;
+
+  // Grid lines
+  ctx.strokeStyle = 'rgba(20, 184, 166, 0.12)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < w; x += 32) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, rTop); ctx.stroke();
+  }
+  for (let y = 0; y < rTop; y += 32) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+  }
+
+  // Animated ECG heartbeat wave
+  ctx.strokeStyle = 'rgba(45, 212, 191, 0.55)';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  for (let x = 0; x < w; x += 3) {
+    const cycle = ((x - time * 90) % 180 + 180) % 180;
+    let dy = 0;
+    if (cycle > 60 && cycle < 72) dy = -8 * Math.sin(((cycle - 60) / 12) * Math.PI);
+    else if (cycle >= 80 && cycle < 86) dy = 10;
+    else if (cycle >= 86 && cycle < 94) dy = -34;
+    else if (cycle >= 94 && cycle < 102) dy = 14;
+    else if (cycle >= 115 && cycle < 135) dy = -10 * Math.sin(((cycle - 115) / 20) * Math.PI);
+
+    if (x === 0) ctx.moveTo(x, midY + dy);
+    else ctx.lineTo(x, midY + dy);
+  }
+  ctx.stroke();
+
+  // Scrolling medical marquee
+  ctx.fillStyle = 'rgba(5, 21, 32, 0.85)';
+  ctx.fillRect(0, rTop - 22, w, 22);
+  ctx.font = 'bold 12px "Barlow Condensed", sans-serif';
+  ctx.fillStyle = '#5eead4';
+  const msg = '  ✚ ĐƯỜNG ĐUA Y TẾ · SỨC KHỎE & ĐOÀN KẾT · AN TOÀN · CHÍNH XÁC · ✚  ';
+  const tw = ctx.measureText(msg).width;
+  const sx = -(time * 45) % tw;
+  for (let x = sx; x < w; x += tw) {
+    ctx.fillText(msg, x, rTop - 7);
+  }
+}
+
+function drawMedicalTrackDetails(time, rTop, rBot) {
+  const w = canvas.width;
+  // Subtle flowing medical serum waves
+  ctx.strokeStyle = 'rgba(94, 234, 212, 0.1)';
+  ctx.lineWidth = 1.5;
+  for (let row = 1; row < 6; row++) {
+    const y = rTop + ((rBot - rTop) / 6) * row;
+    ctx.beginPath();
+    for (let x = 0; x < w; x += 8) {
+      const wx = x - cameraX * 0.35;
+      const wave = Math.sin(wx * 0.02 + time * 1.6 + row) * 2.5;
+      if (x === 0) ctx.moveTo(x, y + wave);
+      else ctx.lineTo(x, y + wave);
+    }
+    ctx.stroke();
+  }
+
+  // Floating subtle medical '+' & pill particles
+  for (let i = 0; i < 18; i++) {
+    const px = ((i * 157 - cameraX * 0.5) % (w + 120) + (w + 120)) % (w + 120) - 60;
+    const py = rTop + 20 + ((i * 83) % Math.max(40, rBot - rTop - 40));
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(239, 68, 68, 0.18)' : 'rgba(255, 255, 255, 0.12)';
+    ctx.fillRect(px - 5, py - 1.5, 10, 3);
+    ctx.fillRect(px - 1.5, py - 5, 3, 10);
+  }
+}
+
+function drawCurbs(rTop, rBot) {
+  const w = canvas.width;
+  const seg = 36;
+  const offset = -(cameraX % (seg * 2));
+  for (let x = offset - seg * 2; x < w + seg; x += seg) {
+    const isRed = Math.floor((x - offset) / seg) % 2 === 0;
+    ctx.fillStyle = isRed ? '#ef4444' : '#e2e8f0';
+    ctx.fillRect(x, rTop - 5, seg, 5);
+    ctx.fillRect(x, rBot, seg, 5);
+  }
+}
+
+function drawStartFinish(rTop, rBot) {
+  const startX = 140 - cameraX;
+  const finishX = courseLength * PIXELS_PER_METER - cameraX + 140;
+
+  if (startX > -60 && startX < canvas.width + 60) {
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath();
+    ctx.moveTo(startX, rTop);
+    ctx.lineTo(startX, rBot);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = '#071926';
+    ctx.fillRect(startX - 40, rTop - 28, 80, 20);
+    ctx.fillStyle = '#fbbf24';
+    ctx.font = 'bold 12px "Barlow Condensed", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('XUẤT PHÁT', startX, rTop - 14);
+    ctx.textAlign = 'left';
+  }
+
+  if (finishX > -60 && finishX < canvas.width + 60) {
+    const size = 9;
+    const rows = Math.ceil((rBot - rTop) / size);
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < 3; c++) {
+        ctx.fillStyle = (r + c) % 2 === 0 ? '#0f172a' : '#ffffff';
+        ctx.fillRect(finishX - size + c * size, rTop + r * size, size, size);
+      }
+    }
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(finishX - 36, rTop - 28, 72, 20);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 12px "Barlow Condensed", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('✚ ĐÍCH', finishX, rTop - 14);
+    ctx.textAlign = 'left';
+  }
+}
+
+// ═══════════════════════════════════════════
+// DRAWING: MEDICAL DUCK RACER
+// ═══════════════════════════════════════════
+function drawDuck(duck, time) {
+  const sx = duck.getScreenX();
+  const sy = duck.y;
+  if (sx < -60 || sx > canvas.width + 60) return;
+
+  ctx.save();
+  ctx.translate(sx, sy);
+  ctx.rotate((duck.wobble * Math.PI) / 180);
+
+  const scale = ducks.length > 35 ? 0.65 : ducks.length > 16 ? 0.82 : 1;
+  ctx.scale(scale, scale);
+
+  // Water/serum wake
+  ctx.fillStyle = 'rgba(94, 234, 212, 0.28)';
+  for (let i = 1; i <= 4; i++) {
+    ctx.beginPath();
+    ctx.arc(-i * 8, 7 + Math.sin(time * 8 + i) * 2, 2.2 - i * 0.35, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Body (Scrubs / Medical uniform color)
+  ctx.fillStyle = duck.color;
+  ctx.strokeStyle = '#071926';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.ellipse(0, 1, 18, 12.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // White medical apron / stripe + Red Cross '+' on wing
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.ellipse(-1, 2, 9, 6.5, -0.1, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ef4444';
+  ctx.fillRect(-4, 1, 6, 2);
+  ctx.fillRect(-2, -1, 2, 6);
+
+  // Head
+  ctx.fillStyle = '#fde047';
+  ctx.beginPath();
+  ctx.arc(13, -10, 9.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#071926';
+  ctx.stroke();
+
+  // Nurse/Doctor Cap with Red Cross
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.roundRect(6, -23, 14, 7, 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#ef4444';
+  ctx.fillRect(11, -20.5, 4, 1.5);
+  ctx.fillRect(12.25, -21.75, 1.5, 4);
+
+  // Beak
+  ctx.fillStyle = '#f97316';
+  ctx.beginPath();
+  ctx.moveTo(21, -10);
+  ctx.lineTo(30, -8);
+  ctx.lineTo(21, -5.5);
+  ctx.closePath();
+  ctx.fill();
+
+  // Eye
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.arc(16.5, -12, 2.1, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawNameTag(duck, rank) {
+  const sx = duck.getScreenX();
+  const sy = duck.y;
+  if (sx < -80 || sx > canvas.width + 80) return;
+
+  const tagY = sy - 32;
+  const label = duck.team ? `#${rank} ${duck.name} (Đ${duck.team})` : `#${rank} ${duck.name}`;
+  ctx.font = 'bold 11px "Nunito", sans-serif';
+  const pw = ctx.measureText(label).width + 12;
+  const ph = 19;
+
+  ctx.fillStyle = rank === 1 ? '#fbbf24' : 'rgba(7, 25, 38, 0.88)';
+  ctx.strokeStyle = rank === 1 ? '#fff' : duck.color;
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.roundRect(sx - pw / 2, tagY - ph / 2, pw, ph, 4);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = rank === 1 ? '#071926' : '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, sx, tagY);
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+}
+
+// ═══════════════════════════════════════════
+// HUD & CAMERA & LOOP
+// ═══════════════════════════════════════════
+function updateHUD() {
+  if (gameState !== 'racing') return;
+  document.getElementById('hud-timer').textContent = raceTime.toFixed(2) + 's';
+
+  const sorted = [...ducks].sort((a, b) => b.position - a.position);
+  const leader = sorted[0];
+  document.getElementById('hud-leader-name').textContent = leader.team ? `${leader.name} (Đội ${leader.team})` : leader.name;
+  document.getElementById('hud-distance').textContent = `Còn ${Math.max(0, Math.round(courseLength - leader.position))} m`;
+
+  const minimap = document.getElementById('hud-minimap');
+  minimap.querySelectorAll('.mm-dot').forEach(d => d.remove());
+  ducks.forEach(duck => {
+    const pct = Math.min(1, duck.position / courseLength);
+    const dot = document.createElement('div');
+    dot.className = 'mm-dot';
+    dot.style.cssText = `
+      position:absolute; width:5px; height:5px; border-radius:50%;
+      background:${duck.color}; top:50%; transform:translateY(-50%);
+      left:${6 + pct * 176}px;
+    `;
+    minimap.appendChild(dot);
+  });
+
+  if (leader.name !== lastLeader && lastLeader !== null && soundEnabled) playQuackSound();
+  lastLeader = leader.name;
+}
+
+function updateCamera() {
+  const active = ducks.filter(d => !d.finished).sort((a, b) => b.position - a.position);
+  if (active.length === 0) return;
+  const target = active[0].position * PIXELS_PER_METER - canvas.width * 0.45;
+  const clamped = Math.max(0, Math.min(getWorldWidth() - canvas.width, target));
+  cameraX += (clamped - cameraX) * 0.06;
+}
+
+function gameLoop(timestamp) {
+  requestAnimationFrame(gameLoop);
+  const dt = lastTimestamp ? Math.min((timestamp - lastTimestamp) / 1000, 0.05) : 0.016;
+  lastTimestamp = timestamp;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  if (gameState === 'racing' && !isPaused) {
+    raceTime += dt;
+    let allFinished = true;
+    ducks.forEach(d => {
+      d.update(dt, raceTime);
+      if (!d.finished) allFinished = false;
+    });
+    if (allFinished) endRace();
+    updateCamera();
+    updateHUD();
+  } else if (gameState === 'staging') {
+    ducks.forEach(d => {
+      d.bobPhase += dt * 2.2;
+      d.y = d.baseY + Math.sin(d.bobPhase) * 3;
+      d.wobble = Math.sin(d.bobPhase * 0.5) * 2;
+    });
+  }
+
+  drawEnvironment(timestamp / 1000);
+
+  const sortedY = [...ducks].sort((a, b) => a.y - b.y);
+  sortedY.forEach(d => drawDuck(d, timestamp / 1000));
+
+  if (gameState === 'racing' || gameState === 'staging') {
+    const ranked = [...ducks].sort((a, b) => b.position - a.position);
+    ranked.slice(0, 8).forEach((d, i) => drawNameTag(d, i + 1));
+  }
+
+  updateAndDrawConfetti(dt);
+}
+
+// ═══════════════════════════════════════════
+// CONFETTI & AUDIO
+// ═══════════════════════════════════════════
+function startConfetti() { confettiActive = true; confettiParticles = []; confettiSpawnTimer = 0; }
+function stopConfetti() { confettiActive = false; confettiParticles = []; confCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height); }
+
+function updateAndDrawConfetti(dt) {
+  confCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+  if (confettiActive) {
+    confettiSpawnTimer += dt;
+    if (confettiSpawnTimer < 2.8) {
+      for (let i = 0; i < 4; i++) {
+        confettiParticles.push({
+          x: Math.random() * confettiCanvas.width,
+          y: -15,
+          w: 6 + Math.random() * 5,
+          h: 4 + Math.random() * 4,
+          color: TEAM_COLORS[Math.floor(Math.random() * TEAM_COLORS.length)],
+          vx: (Math.random() - 0.5) * 2.5,
+          vy: 2 + Math.random() * 3,
+          rot: Math.random() * 360
+        });
+      }
+    }
+  }
+  confettiParticles.forEach(c => {
+    c.x += c.vx; c.y += c.vy; c.rot += 5;
+    confCtx.save();
+    confCtx.translate(c.x, c.y);
+    confCtx.rotate((c.rot * Math.PI) / 180);
+    confCtx.fillStyle = c.color;
+    confCtx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
+    confCtx.restore();
+  });
+  confettiParticles = confettiParticles.filter(c => c.y < confettiCanvas.height + 20);
+}
+
+function ensureAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+function playQuackSound() {
+  try {
+    const c = ensureAudio(), o = c.createOscillator(), g = c.createGain();
+    o.connect(g); g.connect(c.destination);
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(750, c.currentTime);
+    o.frequency.exponentialRampToValueAtTime(420, c.currentTime + 0.12);
+    g.gain.setValueAtTime(0.1, c.currentTime); g.gain.exponentialRampToValueAtTime(0.01, c.currentTime + 0.16);
+    o.start(); o.stop(c.currentTime + 0.16);
+  } catch (e) {}
+}
+function playStartSound() {
+  try {
+    const c = ensureAudio();
+    [440, 550, 880].forEach((f, i) => {
+      const o = c.createOscillator(), g = c.createGain();
+      o.connect(g); g.connect(c.destination);
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.12, c.currentTime + i * 0.25);
+      g.gain.exponentialRampToValueAtTime(0.01, c.currentTime + i * 0.25 + 0.2);
+      o.start(c.currentTime + i * 0.25); o.stop(c.currentTime + i * 0.25 + 0.2);
+    });
+  } catch (e) {}
+}
+function playWinSound() {
+  try {
+    const c = ensureAudio();
+    [523, 659, 784, 1047].forEach((f, i) => {
+      const o = c.createOscillator(), g = c.createGain();
+      o.connect(g); g.connect(c.destination);
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.12, c.currentTime + i * 0.14);
+      g.gain.exponentialRampToValueAtTime(0.01, c.currentTime + i * 0.14 + 0.35);
+      o.start(c.currentTime + i * 0.14); o.stop(c.currentTime + i * 0.14 + 0.35);
+    });
+  } catch (e) {}
+}
+
+updateDuckCount();
+requestAnimationFrame(gameLoop);
+</script>
+</body>
+</html>
